@@ -21,7 +21,7 @@ const HALL_OF_FAME = [
   'solomonest the unorthodox',
   'Spookmiser',
   'Xmathew',
-  'et ux.',
+  'ht5',
 ]
 
 export default function About() {
