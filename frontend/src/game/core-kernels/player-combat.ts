@@ -12,6 +12,7 @@ export const PLAYER_HEALTH_RECOVERY_PER_TICK = 0.001
 export const PLAYER_MANA_RECOVERY_PER_TICK = 0.1
 export const PLAYER_LETHAL_HEALTH = -10
 export const PLAYER_COMBAT_TICKS_PER_SECOND = 100
+export const RESPAWN_SHIELD_TICKS = 5 * PLAYER_COMBAT_TICKS_PER_SECOND
 export const PLAYER_DEATH_FRAME_ONE_TICK = 153
 export const PLAYER_DEATH_FRAME_TWO_TICK = 156
 export const PLAYER_DEATH_FRAME_THREE_TICK = 159
@@ -30,6 +31,7 @@ export const PLAYER_LIFE_STATES = [
 export type PlayerLifeState = typeof PLAYER_LIFE_STATES[number]
 
 export interface PlayerCombatComponent {
+  readonly respawnShieldTicksRemaining: number
   readonly rescueProtection: NativePlayerRescueProtection
   readonly hitFeedback: NativePuppetHitState
   readonly circleSlowTicksRemaining: number
@@ -72,6 +74,7 @@ export interface PlayerManaDebitResult<T extends PlayerCombatComponent> {
 
 export function createPlayerCombat(): PlayerCombatComponent {
   return {
+    respawnShieldTicksRemaining: 0,
     rescueProtection: createNativePlayerRescueProtection(),
     hitFeedback: createNativePuppetHit(),
     circleSlowTicksRemaining: 0,
@@ -172,7 +175,8 @@ export function damagePlayer<T extends PlayerCombatComponent>(
   requireNonnegativeFinite(damage, 'player damage')
   requireNonnegativeTicks(tick, 'player damage tick')
   requireNonnegativeFinite(hitStrength, 'player hit strength')
-  if (damage === 0 || source.lifeState === 'dying' || source.lifeState === 'spectating') {
+  if (damage === 0 || source.respawnShieldTicksRemaining > 0
+    || source.lifeState === 'dying' || source.lifeState === 'spectating') {
     return source
   }
   const currentHealth = source.currentHealth - damage
@@ -323,6 +327,7 @@ function stepLivingPlayerCombat<T extends PlayerCombatComponent>(
 ): PlayerCombatTickResult<T> {
   const { healthRecoveryPerTick, manaRecoveryPerTick, manaCeiling, poisonDamagePerTick: appliedPoisonDamagePerTick } = recovery
   const poisoned = source.poisonTicksRemaining > 0 && source.poisonDamagePerTick > 0
+  const respawnShieldTicksRemaining = Math.max(0, source.respawnShieldTicksRemaining - 1)
   // World contacts arrive after the player's base tick, before this HP finalizer.
   const hitFeedback = source.hitFeedback.tick === tick ? source.hitFeedback
     : stepNativePuppetHit(source.hitFeedback, tick)
@@ -335,7 +340,8 @@ function stepLivingPlayerCombat<T extends PlayerCombatComponent>(
   const currentHealth = Math.min(
     source.maximumHealth,
     source.currentHealth
-      - (poisoned ? playerPoisonHealthDamage(source.currentHealth, appliedPoisonDamagePerTick) : 0)
+      - (poisoned && source.respawnShieldTicksRemaining === 0
+        ? playerPoisonHealthDamage(source.currentHealth, appliedPoisonDamagePerTick) : 0)
       + healthRecoveryPerTick,
   )
   const currentMana = Math.max(0, Math.min(
@@ -355,6 +361,7 @@ function stepLivingPlayerCombat<T extends PlayerCombatComponent>(
       && poisonBeforeCold === source.poisonBeforeCold
       && coldSlowTicksRemaining === source.coldSlowTicksRemaining
       && circleSlowTicksRemaining === source.circleSlowTicksRemaining
+      && respawnShieldTicksRemaining === source.respawnShieldTicksRemaining
       && dazzleTicksRemaining === source.dazzleTicksRemaining
     ? source
     : {
@@ -363,6 +370,7 @@ function stepLivingPlayerCombat<T extends PlayerCombatComponent>(
         hitFeedback,
         currentMana,
         circleSlowTicksRemaining,
+        respawnShieldTicksRemaining,
         coldSlowTicksRemaining,
         dazzleTicksRemaining,
         lifeState,
@@ -411,6 +419,7 @@ export function respawnPlayerCombat<T extends PlayerCombatComponent>(source: T):
   if (source.currentHealth > 0) return source
   return {
     ...source,
+    respawnShieldTicksRemaining: RESPAWN_SHIELD_TICKS,
     rescueProtection: createNativePlayerRescueProtection(),
     currentHealth: source.maximumHealth,
     currentMana: source.maximumMana,
@@ -481,6 +490,7 @@ export function playerDeathPresentationTickAtAge(deathAgeTicks: number): number 
 export function resetPlayerCombatForNewRun<T extends PlayerCombatComponent>(source: T): T {
   return {
     ...source,
+    respawnShieldTicksRemaining: 0,
     rescueProtection: createNativePlayerRescueProtection(),
     hitFeedback: createNativePuppetHit(),
     circleSlowTicksRemaining: 0,

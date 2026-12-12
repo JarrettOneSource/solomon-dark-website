@@ -132,6 +132,7 @@ export interface ProtocolPlayerPrimarySpellStats {
 
 export interface ProtocolPlayerProgression {
   rescueProtection: NativePlayerRescueProtection
+  respawnShieldTicksRemaining: number
   circleSlowTicksRemaining: number
   advancedUnlocks: readonly boolean[]
   coldSlowTicksRemaining: number

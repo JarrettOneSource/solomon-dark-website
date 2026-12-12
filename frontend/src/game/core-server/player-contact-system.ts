@@ -117,10 +117,12 @@ export function applyPlayerContacts(
     const character = resolvedPlayers[damage.playerId]
     const playerIndex = playerEntityIndex(playerEntities, damage.playerId)
     if (character === undefined || playerIndex < 0) return
+    const progression = playerEntities.progressions[playerIndex]!
+    // Intercept before the wizard's own shield, mana drains and status effects.
+    if (progression.respawnShieldTicksRemaining > 0) return
     const damageSource = playerContactSource(world, damage)
     const runtime = playerEntities.skillRuntimes[playerIndex]!
     const derived = playerSkillDerivedStatsAt(playerEntities, damage.playerId)!
-    const progression = playerEntities.progressions[playerIndex]!
     // Silk uses 25 raw physical damage against an active Shield (0x005F8EF6).
     if (damage.webbedStrength !== undefined
       && (secondaryAbilities.players[damage.playerId]?.magicShieldAbsorb ?? 0) > 0) {

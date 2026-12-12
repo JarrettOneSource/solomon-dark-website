@@ -833,7 +833,8 @@ export function respawnPlayerEntityAt(
   }
   const character = playerCharacterProjection(source, index)
   const progressions = [...source.progressions]
-  progressions[index] = progression
+  // A corpse consumed by Ether Drain no longer hides the returning wizard.
+  progressions[index] = { ...progression, corpseConsumed: false }
   const store = replacePlayerCharacter(
     { ...source, progressions },
     playerId,
@@ -1405,7 +1406,8 @@ export function stepPlayerEntityCombatTick(
           * derived.poisonDamageFactor
           * derived.incomingDamageFactor,
       ), potionStepped.rescueProtection)
-      const poisonActive = potionStepped.lifeState === 'alive' && potionStepped.poisonTicksRemaining > 0
+      const poisonActive = potionStepped.lifeState === 'alive'
+        && potionStepped.respawnShieldTicksRemaining === 0 && potionStepped.poisonTicksRemaining > 0
       const contact = poisonActive ? resolvePlayerHarmfulContact(
         skillTick.runtime, derived, potionStepped, { physicalDamage: 0, magicDamage: 0 },
         false, rng, source.locomotions[index]!.position,

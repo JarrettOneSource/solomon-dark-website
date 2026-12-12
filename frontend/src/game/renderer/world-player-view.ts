@@ -276,6 +276,11 @@ export class PlayerWorldView {
   ): void {
     this.container.visible = !player.progression.corpseConsumed
     this.statusMaterial = player.progression
+    const shield = nativePlayerMagicShieldPlan(this.secondaryState, tick, player.progression.respawnShieldTicksRemaining)
+    this.magicShield.visible = shield.visible
+    this.magicShield.alpha = shield.alpha
+    this.magicShield.tint = shield.tint
+    this.magicShield.scale.set(shield.scale)
     const playerTextures = this.textures.players[player.config.element]
     const elementEffectPhase = player.lighting.overlayEffectPhase
     const weaponKind = player.economy.equipment.weapon === null ? null
@@ -763,11 +768,6 @@ export class PlayerWorldView {
     this.presentationTick = tick
     this.secondaryState = state
     this.webbedState = webbed
-    const plan = nativePlayerMagicShieldPlan(state, tick)
-    this.magicShield.visible = plan.visible
-    this.magicShield.alpha = plan.alpha
-    this.magicShield.tint = plan.tint
-    this.magicShield.scale.set(plan.scale)
     this.applyMaterialTint()
   }
 

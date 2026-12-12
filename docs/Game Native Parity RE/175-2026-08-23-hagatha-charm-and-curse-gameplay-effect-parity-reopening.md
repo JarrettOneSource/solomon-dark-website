@@ -850,7 +850,7 @@ derived refresh, replication, persistence, removal, and generation teardown.
 | element/discipline roots 0..7 | separate `+0x82C/+0x830` fields and root rows | `out-of-system` — they are eligibility roots, not `+0x86C/+0x870` starter targets | remain rank one on purchase |
 | pre-existing learned nonstarter rows | no loop in `0x0067C541..0x0067C645` | `verified-already-at-parity` | buying Revelation does not bulk-promote the old skill book |
 | selected concentration A/B | separate Game/SettingsControl actions; no `0x0067C360` read | `exact-ported` by removal of the false web path | rank-one selected concentrations remain one at purchase; later acquisition still uses the common writer |
-| normal and Creativity Insight choices | `0x00671470 -> 0x00660320` | `verified-already-at-parity` | a newly learned row starts at two; an Insight double increment remains two or higher and respects maximum |
+| normal and Creativity Insight choices | `0x00671470 -> 0x00660320` | see [Insight acquisition](#revelation-and-creativity-insight) | apply the minimum to each acquisition before the next increment |
 | Weird Caster random secondary | `0x0067C360 -> 0x00660320` | `verified-already-at-parity` | selected unlearned category-2 row starts at two when selector 6 is already/in the same bundle |
 | random Book/increment paths | `0x0056D1B0`, `0x005D5910`, `0x00689750` xrefs to `0x00660320` | `verified-already-at-parity` | only a learned row can be incremented; rank one naturally becomes two and no purchase-time sweep is introduced |
 | Tutorial Acid Rain 72 | `0x005D5CF0 -> 0x00660320`, then `+0x870=72` | `exact-ported` by this reopening | a profile already owning Revelation receives Tutorial rank two; neutral Tutorial remains rank one |
@@ -1036,6 +1036,41 @@ No member is blocked by the browser platform.
   are accounted for, none is browser-blocked, and no material unknown remains.
   Publication is authorized by the follow-up request; deployment and production
   restart remain out of scope and were not performed.
+### Revelation and Creativity Insight
+
+The earlier check covered the two seed draws and the minimum rank separately.
+It missed the intermediate rank when an Insight card teaches a new skill. Both
+clients combined the increments before testing the minimum, yielding two.
+
+Static verification on 2026-12-12 used the 0.72.5 image identified above at
+preferred base `0x00400000`. The retained Ghidra acquisition listing and the
+image's instructions agree. The picker calls `0x00660320` at `0x0067172B` and,
+when the same ID matches the Insight field at `+0xFC`, again at `0x00671749`.
+Each call draws the next offer seed at `0x0066034F`, increments permanent rank
+at `0x00660427`, applies the selector 6 minimum at `0x0066042C..0x0066048E`,
+then clamps to the authored maximum at `0x006604B8..0x0066050B`. Thus a new
+Insight skill with Revelation advances from zero to two to three. Without the
+charm it advances from zero to one to two. This is instruction evidence, not a
+new retail playthrough.
+
+The boundary is acceptance of an offered skill. The catalog and mark eligibility
+in entry 069 and the reseeding rules in entry 254 still apply. Of the 72 public
+rows, 52 can carry an Insight mark at effective rank zero. They are IDs
+`8–12, 16–18, 21–28, 30, 32–35, 38, 40–43, 45–46, 48–50, 54, 56–59, 61–62,
+64–65, 67, 69–79`. This assumes each row is offered, including any prerequisites
+and Teacher unlocks. Category 4 at rank zero and rows with a maximum below
+three cannot be marked. Equipment can change mark eligibility, while acceptance
+increments the permanent rank.
+
+| Material branch | Disposition | Check |
+| --- | --- | --- |
+| New Insight with selector 6, all eligible IDs | `exact-ported` in both clients | permanent and effective rank three, one learned-order entry, two seed draws |
+| Ordinary and already learned choices, Insight without selector 6 | verified-already-at-parity | preserve the single or double increment, cap and seed count |
+| Welding and unavailable marks | verified-already-at-parity | the ten builds share maximum one and reject Insight |
+| Manual and automatic choices, queued offers and restoration | same acceptance owner | keep sequence, card identity, roll order and refresh after both acquisitions |
+| Non-picker callers of the increment writer | out-of-system | the other 17 direct calls in the seven-function inventory above never perform this marked pair |
+| Equipment setter, purchase refresh and charm removal | out-of-system | separate writers with unchanged rank lifetimes |
+
 ## 2026-09-02 — Seeker's Charm moving-gradient and pulse correction
 
 ### Reported smell and parity question

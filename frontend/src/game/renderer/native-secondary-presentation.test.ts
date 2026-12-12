@@ -2606,6 +2606,9 @@ test('the player shield uses its own Clothes shell and alpha, independent of bod
     assert.deepEqual(nativePlayerMagicShieldPlan({ ...state, ...material }, 4),
       nativePlayerMagicShieldPlan(state, 4))
   }
+  assert.equal(nativePlayerMagicShieldPlan(undefined, 0, 500).visible, true)
+  assert.equal(nativePlayerMagicShieldPlan(undefined, 499, 1).visible, true)
+  assert.deepEqual(nativePlayerMagicShieldPlan(state, 500, 0), nativePlayerMagicShieldPlan(state, 500))
   assert.equal(nativePlayerMagicShieldPlan(undefined, 0).visible, false)
   assert.equal(nativePlayerMagicShieldPlan({ ...state, magicShieldAbsorb: 0 }, 0).visible, false)
 })

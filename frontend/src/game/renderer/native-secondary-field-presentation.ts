@@ -9,6 +9,7 @@ import type {
   NativeSecondaryPlayerState,
 } from '../core-kernels/native-secondary-abilities.ts'
 import type { NativeSecondaryAtlas } from './native-secondary-assets.ts'
+import { RESPAWN_SHIELD_TICKS } from '../core-kernels/player-combat.ts'
 import {
   repeatedFloatDecay,
   WHITE,
@@ -77,12 +78,14 @@ export interface NativePlayerMagicShieldPlan {
 export function nativePlayerMagicShieldPlan(
   state: NativeSecondaryPlayerState | undefined,
   tick: number,
+  respawnTicks = 0,
 ): NativePlayerMagicShieldPlan {
-  const visible = (state?.magicShieldAbsorb ?? 0) > 0
-  if (!visible || !state) {
+  const spell = state && state.magicShieldAbsorb > 0 ? state : undefined
+  if (!spell && respawnTicks === 0) {
     return { alpha: 0, scale: NATIVE_PLAYER_MAGIC_SHIELD.scale, tint: WHITE, visible: false }
   }
-  const pulse = state.magicShieldPulseTicks * 0.05
+  const arrivalPulse = respawnTicks - (RESPAWN_SHIELD_TICKS - 30)
+  const pulse = Math.max(spell?.magicShieldPulseTicks ?? 0, arrivalPulse) * 0.05
   return {
     alpha: 0.5 * (Math.max(pulse, 1) - 1) + 0.25,
     scale: Math.fround(NATIVE_PLAYER_MAGIC_SHIELD.scale

@@ -382,6 +382,7 @@ function protocolPlayerState(
     movementScale: playerEntityMovementScale(state.playerEntities, playerId),
     progression: {
       circleSlowTicksRemaining: progression.circleSlowTicksRemaining,
+      respawnShieldTicksRemaining: progression.respawnShieldTicksRemaining,
       advancedUnlocks: [...skillBook.advancedUnlocks],
       coldSlowTicksRemaining: progression.coldSlowTicksRemaining,
       concentrationSkillIds: [

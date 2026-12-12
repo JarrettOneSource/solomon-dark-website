@@ -102,6 +102,18 @@ for (const [index, capacity] of SHIELD_CAPACITIES.entries()) {
   })
 }
 
+test('a respawn bubble takes the Silk hit before a player-cast Magic Shield', () => {
+  const source = shieldContactScene(100)
+  const progressions = source.playerEntities.progressions.map(player => ({
+    ...player, respawnShieldTicksRemaining: 1,
+  }))
+  const protectedHit = receiveSilk({ ...source, playerEntities: { ...source.playerEntities, progressions } })
+  assert.equal(protectedHit.secondaryAbilities.players.owner.magicShieldAbsorb, 100)
+  assert.equal(protectedHit.world.enemies.webbedPlayers.owner, undefined)
+  assert.equal(protectedHit.playerEntities.progressions[0]!.currentHealth, progressions[0]!.maximumHealth)
+  assert.equal(receiveSilk(source).secondaryAbilities.players.owner.magicShieldAbsorb, 75)
+})
+
 test('Silk shield loss is independent of the Cocoon-health payload', () => {
   for (const strength of [10, 50, 250]) {
     for (const shield of [0, 100]) {

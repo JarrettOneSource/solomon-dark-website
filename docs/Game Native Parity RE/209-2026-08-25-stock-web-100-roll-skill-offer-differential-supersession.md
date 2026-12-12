@@ -1,5 +1,51 @@
 # 2026-08-25 — Stock/web 100-roll skill-offer differential supersession
 
+## Solomon Darker late-game exception
+
+The stock focus and learned-skill preferences can leave the fill pool empty.
+For an Ether/Mind wizard at 600,000 XP with skills 8, 9, 10, 11, 13, 54,
+55, 58 and 62 at their offer caps, advanced skills 74, 76, 78 and 79
+unlocked, 100 maximum mana and offer seed 2, one XP opens level 54.
+Both ports returned zero options before the repair. Their fill loops required
+a nonempty pool to reach the broad eligibility scan at attempt 100. The
+PixiJS protocol and both card layouts require three or four cards.
+
+Both clients now jump to that scan when a draw is needed and the initial
+pool is empty. This product exception preserves the normal focus weights,
+dependencies, mutually exclusive skills, unlocks, caps and the two random
+streams. It makes no claim about a clean retail run of this late-game case.
+The level-two comparison below covers ordinary draws.
+
+## Purchased spells and repeated choices
+
+A Teacher purchase unlocks a skill for the eligibility scan. Ordinary
+draws still apply the skill's requirements, mana check and category focus.
+With two secondaries learned, the picker normally filters out new ones
+below level 16, then rolls for this restriction. An Arcane root match,
+Weird Caster and the broad fallback can change which skills get through.
+
+Both clients produced the same results for an Ether/Mind wizard with
+Magic Missile, Call Leviathan and Magic Shield at rank one, 300 maximum
+mana and unlocks 74, 76, 78 and 79. With offer seeds 0–4095, neither
+Mindstar nor Regenerate appeared at levels 12 or 15. At level 16 they
+appeared in 233 and 137 offers respectively. The other skills were
+still at rank one.
+
+Large books can produce the same cards even when the seed changes.
+Above 8, 12 and 20 learned skills, successive checks can restrict the
+pool to learned skills and their dependents. For the six-level check,
+start at level 51 with the same unlocks and mana, leave 8, 11 and 57 at
+one and cap 9, 10, 13, 53, 54, 55, 56, 58, 60, 62, 64, 66, 67 and 69.
+Use each offer seed 0–4095 with gameplay seed 23654 plus that seed.
+Cross one XP threshold at a time and take the first lowest-rank choice.
+
+In each client 620 of 4,096 runs offered Magic Missile, Call Leviathan
+and Channel Mana at all six levels from 52 through 57. The order could
+change. Starting seed 18 produced subsequent seeds 362797, 21602,
+836997, 594501 and 178785. All 24,576 pickers had the expected three
+or four choices. These are controlled builds, so the counts describe
+those builds only. The fix for empty picks leaves this weighting intact.
+
 ## Reported smell and controlled reproduction
 
 The reported smell was that low-level offers omit many subskills. One exact

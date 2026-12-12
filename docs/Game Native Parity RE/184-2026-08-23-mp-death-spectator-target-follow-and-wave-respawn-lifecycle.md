@@ -1,5 +1,25 @@
 # 2026-08-23 — MP death-spectator, target-follow, and wave-respawn lifecycle
 
+## Solomon Darker wave protection
+
+At a completed wave the host grants each returning wizard a five-second
+shield. This multiplayer rule is specific to Solomon Darker. The 500-tick
+clock belongs to combat, starts after that tick's damage and freezes when
+the simulation pauses. The 500th contact phase is protected. The next is
+ordinary. Living teammates, new runs and Cheat Death receive no such grant.
+
+The shield reuses the Magic Shield bubble with a short arrival pulse.
+It intercepts damage and harmful contacts before status effects, mana
+drains or a player-cast shield can absorb the hit. Wizards can cast during
+protection and keep their own shield after the countdown expires. A saved
+or replicated countdown resumes at its remaining value. Older saves have
+no respawn protection.
+
+At the same boundary the wizard regains a visible body and collision even
+if Ether Drain consumed the corpse. The dropped staff or wand associated
+with that death and its painter registration retire. Other players and
+unrelated animations retain their own lifetimes.
+
 ## Reported smell and parity question
 
 - Reported web behavior: the user asked to make sure the web port has

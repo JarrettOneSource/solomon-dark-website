@@ -223,6 +223,28 @@ test('Create save roots reject stale, fractional, and out-of-range skill books',
   }
 })
 
+test('a saved respawn shield keeps its remaining ticks through restore and the first snapshot', () => {
+  const loadedBoneyard = materializeStockTutorial(Buffer.alloc(16))
+  const state = enterBoneyardWorld(createGameSimulation({ owner: OWNER }), loadedBoneyard)
+  const document = JSON.parse(createGameSaveDocument({
+    integrity: 'local-only', loadedBoneyard, mods: [], modState: {}, playerId: 'owner', state,
+  }))
+  const player = document.continuation.simulation.playerEntities.progressions[0]
+  const restore = () => restoreGameSaveDocument(JSON.stringify(document)).state
+  delete player.respawnShieldTicksRemaining
+  assert.equal(restore().playerEntities.progressions[0]!.respawnShieldTicksRemaining, 0)
+  player.respawnShieldTicksRemaining = 317
+  const saved = createGameSaveDocument({
+    integrity: 'local-only', loadedBoneyard, mods: [], modState: {}, playerId: 'owner', state: restore(),
+  })
+  const frame = decodeGameSnapshot(createGameSnapshot(restoreGameSaveDocument(saved).state, 'owner'))
+  assert.equal(frame.players.owner?.progression.respawnShieldTicksRemaining, 317)
+  for (const invalid of [-1, 1.5, 501]) {
+    player.respawnShieldTicksRemaining = invalid
+    assert.throws(restore, /respawn shield ticks/)
+  }
+})
+
 test('continuations preserve rescue particles while old saves initialize an empty actor state', () => {
   let state = createGameSimulation({ owner: OWNER })
   state = { ...state, playerEntities: { ...state.playerEntities,

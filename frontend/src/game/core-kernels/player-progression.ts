@@ -1000,12 +1000,12 @@ export function applyPlayerSkillChoice(
 
   const permanentRanks = [...skillBook.permanentRanks]
   const effectiveRanks = [...skillBook.effectiveRanks]
-  const selectedRank = chosen.skillId === SPELL_WELDING_SKILL_ID
-    ? 1
-    : rank + (chosen.insight === true ? 2 : 1)
-  const nextRank = chosen.skillId === SPELL_WELDING_SKILL_ID
-    ? selectedRank
-    : Math.min(maximum, nativeHagathaRevelationRank(selectedRank, ownedHagathaSelectors))
+  // Retail 0x0067172B and 0x00671749 each apply Revelation before the next increment.
+  const acquisitions = chosen.insight === true ? 2 : 1
+  let nextRank = rank
+  for (let i = 0; i < acquisitions; i += 1) {
+    nextRank = Math.min(maximum, nativeHagathaRevelationRank(nextRank + 1, ownedHagathaSelectors))
+  }
   permanentRanks[chosen.skillId] = nextRank
   effectiveRanks[chosen.skillId] = nextRank
   const nextBook: PlayerSkillBookComponent = {
@@ -1023,13 +1023,7 @@ export function applyPlayerSkillChoice(
       ? skillBook.weldComponentRanks
       : nativeWeldComponentRanksForBuild(effectiveRanks, weldBuild),
   }
-  let gameplayRng = sourceGameplayRng
-  const reseeded = applyNativeSkillAcquisitionOfferSeeds(
-    progression,
-    gameplayRng,
-    chosen.insight === true ? 2 : 1,
-  )
-  gameplayRng = reseeded.rng
+  const reseeded = applyNativeSkillAcquisitionOfferSeeds(progression, sourceGameplayRng, acquisitions)
   let nextProgression: PlayerProgressionComponent = {
     ...reseeded.progression,
     forcedOfferSkillIds: Object.freeze([]),
@@ -1039,7 +1033,7 @@ export function applyPlayerSkillChoice(
     sorcerorsCharmAvailable: false,
   }
   nextProgression = refreshWeldOfferMarker(nextProgression, nextBook)
-  return { progression: nextProgression, rng: gameplayRng, skillBook: nextBook }
+  return { progression: nextProgression, rng: reseeded.rng, skillBook: nextBook }
 }
 
 export function replacePlayerSkillChoiceWithMod(
@@ -1400,9 +1394,10 @@ export function buildPlayerSkillOffer(
   }
 
   general.push(...rootPriority)
-  let attempts = 0
+  // An empty focused pool cannot reach the native attempt-100 expansion by drawing.
+  let attempts = general.length === 0 ? 99 : 0
   let categoryOneCollisions = 0
-  while (selected.length < desired && general.length > 0 && attempts < 200) {
+  while (selected.length < desired && attempts < 200) {
     attempts += 1
     if (attempts === 100) {
       for (let skillId = 8; skillId <= 79; skillId += 1) {
@@ -1411,6 +1406,7 @@ export function buildPlayerSkillOffer(
           && nativeSkillPassesOfferEligibility(skillId, progression.level, skillBook)
         ) general.push(skillId)
       }
+      if (general.length === 0) break
     }
     const draw = drawNativeInteger(rng, general.length)
     rng = draw.state

@@ -6674,10 +6674,16 @@ test('completed wave respawns only dead run members at the authored spawn on the
   const statBooks = state.playerEntities.statBooks
   const firstDeathEpoch = getPlayerProgression(state, 'first').deathEpoch
   const firstExperience = getPlayerProgression(state, 'first').experience
+  assert.equal(state.world.deathWeapons.length, 1)
   const secondProgression = getPlayerProgression(state, 'second')
   const secondPosition = getPlayerCharacter(state, 'second').position
   state = {
     ...state,
+    playerEntities: {
+      ...state.playerEntities,
+      progressions: state.playerEntities.progressions.map(player =>
+        player.lifeState === 'dying' ? { ...player, corpseConsumed: true } : player),
+    },
     world: {
       ...state.world,
       encounter: state.world.encounter === null
@@ -6707,6 +6713,11 @@ test('completed wave respawns only dead run members at the authored spawn on the
   assert.equal(getPlayerProgression(state, 'first').deathAgeTicks, 0)
   assert.equal(getPlayerProgression(state, 'first').deathTick, 0)
   assert.equal(getPlayerProgression(state, 'first').deathEpoch, firstDeathEpoch)
+  assert.equal(getPlayerProgression(state, 'first').respawnShieldTicksRemaining, 500)
+  assert.deepEqual(state.world.deathWeapons, [])
+  assert.equal(state.playerEntities.lightings[0]!.deathWeaponPainterRegistration, null)
+  assert.equal(getPlayerProgression(state, 'first').corpseConsumed, false)
+  assert.equal(getPlayerProgression(state, 'second').respawnShieldTicksRemaining, 0)
   assert.equal(getPlayerProgression(state, 'first').experience, firstExperience)
   assert.equal(
     getPlayerProgression(state, 'first').currentHealth,
@@ -6734,6 +6745,7 @@ test('completed wave respawns only dead run members at the authored spawn on the
   }
   state = stepGameSimulationTick(state, {})
   assert.ok(getPlayerProgression(state, 'first').currentMana < 51)
+  assert.equal(getPlayerProgression(state, 'first').respawnShieldTicksRemaining, 499)
   assert.ok(getPlayerProgression(state, 'first').currentMana > 50)
   if (state.world.kind !== 'boneyard') throw new Error('expected Boneyard world')
   assert.deepEqual(getPlayerCharacter(state, 'first').position, {

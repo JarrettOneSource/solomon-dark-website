@@ -12,6 +12,7 @@ import { solomonContactContains } from '../src/game/core-kernels/boneyard-encoun
 import { BONEYARD_GATE_INITIAL_SWAY } from '../src/game/core-kernels/boneyard-gate.ts'
 import { PLAYER_CHARACTER_RADIUS } from '../src/game/core-kernels/player-character.ts'
 import { PLAYER_DEATH_PRESENTATION_MAXIMUM_HELD_TICK } from '../src/game/core-kernels/player-combat.ts'
+import { PLAYER_BELT_SLOT_COUNT } from '../src/game/core-kernels/native-belt.ts'
 import { createNativeRng } from '../src/game/core-kernels/native-rng.ts'
 import { rollNativeStarterEquipmentAppearance } from '../src/game/core-kernels/native-starter-equipment.ts'
 import {
@@ -188,6 +189,9 @@ try {
       + '[data-gameplay-resume-grace-reason="game-started"]'
       + '[data-gameplay-resume-grace-phase="progress"]',
     )
+    // The multiplayer host starts its two-second countdown after both renderers are ready.
+    await initialProgress.waitFor({ state: 'visible', timeout: 15_000 })
+    await initialProgress.waitFor({ state: 'detached', timeout: 15_000 })
     assert.equal(await initialProgress.count(), 0)
     assert.equal(await page.getByRole('progressbar', { name: 'Resuming gameplay' }).count(), 0)
   }))
@@ -426,7 +430,8 @@ try {
     primarySkillId: 32,
     belt: [
       { kind: 'skill', skillId: 35 }, null, null,
-      { kind: 'health-potion' }, { kind: 'mana-potion' }, null, null, null,
+      { kind: 'health-potion' }, { kind: 'mana-potion' },
+      ...Array(PLAYER_BELT_SLOT_COUNT - 5).fill(null),
     ],
     secondarySkillId: 35,
     storageContents: [['Hat', 'Health Potion', 'Mana Potion', 'Robe', 'Staff']],
@@ -443,7 +448,8 @@ try {
     primarySkillId: 40,
     belt: [
       { kind: 'skill', skillId: 45 }, null, null,
-      { kind: 'health-potion' }, { kind: 'mana-potion' }, null, null, null,
+      { kind: 'health-potion' }, { kind: 'mana-potion' },
+      ...Array(PLAYER_BELT_SLOT_COUNT - 5).fill(null),
     ],
     secondarySkillId: 45,
     storageContents: [['Hat', 'Health Potion', 'Mana Potion', 'Robe', 'Staff']],
@@ -603,7 +609,7 @@ async function proveLuthacusCompletedRunBottles(page) {
     )).sort())
   assert.deepEqual(archivedNames, ['Hat', 'Health Potion', 'Mana Potion', 'Robe', 'Staff'])
   await page.screenshot({ path: luthacusBottlesScreenshotPath })
-  await page.keyboard.press('Escape')
+  await storage.locator('[data-inventory-parent-holder="true"]').click()
   await storage.locator('xpath=self::*[@data-native-sack-path=""]').waitFor()
   await storage.locator('xpath=self::*[@data-native-sack-transition=""]').waitFor()
   await page.keyboard.press('Escape')
@@ -1080,7 +1086,11 @@ async function proveSharedLevelUpAndEnemyEffects({
   assert.deepEqual(barrier.participantIds, [hostPlayerId, guestPlayerId].toSorted())
   assert.deepEqual(barrier.pendingPlayerIds, barrier.participantIds)
   assert.equal(barrier.sourcePlayerId, hostPlayerId)
-  assert.equal(barrier.milestoneExperience, 106)
+  // The opening Skeleton's evaluated reward includes the arena's health scaling.
+  const defeated = terminalContact.actorsBeforeCast.find(actor => actor.id === terminalContact.id)
+  assert.equal(defeated?.config.enemyToken, 'SKELETON')
+  const expectedExperience = initialProgress.host + 2 * defeated.config.experience
+  assert.equal(barrier.milestoneExperience, expectedExperience)
   assert.equal(barrier.milestoneLevel, 2)
   assert.equal(barrier.runId, terminalContact.frame.runId)
 
@@ -1088,20 +1098,28 @@ async function proveSharedLevelUpAndEnemyEffects({
     guest: getPlayerProgression(host.state(), guestPlayerId),
     host: getPlayerProgression(host.state(), hostPlayerId),
   }
-  assert.equal(progressions.guest.experience, 106)
-  assert.equal(progressions.host.experience, 106)
+  assert.equal(progressions.guest.experience, expectedExperience)
+  assert.equal(progressions.host.experience, expectedExperience)
   assert.equal(progressions.guest.level, 2)
   assert.equal(progressions.host.level, 2)
   const leveledMeters = {
     guest: await experienceMeterReceipt(guestPage),
     host: await experienceMeterReceipt(hostPage),
   }
-  const expectedLeveledPercent = (106 - 90) / (160 - 90) * 100
+  const expectedLeveledPercent = (expectedExperience - 90) / (160 - 90) * 100
   assert.ok(Math.abs(leveledMeters.guest.value - expectedLeveledPercent) < 1e-9)
   assert.ok(Math.abs(leveledMeters.host.value - expectedLeveledPercent) < 1e-9)
   await Promise.all([guestPage, hostPage].map((page) => page.waitForFunction(() => (
     document.querySelector('.skill-picker-stage')?.getAttribute('data-picker-phase') === 'settled'
   ), undefined, { timeout: 15_000 })))
+
+  // The killing cast is still down. Releasing it over a card must leave both choices pending.
+  const firstCard = hostPicker.locator('button[data-choice-index="0"]')
+  await firstCard.hover()
+  await hostPage.mouse.up({ button: 'left' })
+  await hostPage.waitForTimeout(250)
+  assert.equal(await hostPicker.locator('.skill-picker-stage').getAttribute('data-picker-phase'), 'settled')
+  assert.deepEqual(host.state().levelUpBarrier?.pendingPlayerIds, barrier.participantIds)
 
   const optionSets = {
     guest: await pickerSkillIds(guestPicker),
@@ -1151,7 +1169,7 @@ async function proveSharedLevelUpAndEnemyEffects({
 
   const frozenTick = host.state().tick
   const frozenWorld = host.state().world
-  await hostPicker.locator('button[data-skill-id]').first().click()
+  await firstCard.click()
   const waiting = hostPage.locator('.skill-picker-waiting')
   await waiting.waitFor({ timeout: 15_000 })
   assert.equal(
@@ -1189,7 +1207,7 @@ async function proveSharedLevelUpAndEnemyEffects({
   await hostPage.screenshot({ path: levelUpWaitingScreenshotPath })
 
   const barrierRelease = observeBarrierRelease(host, frozenTick)
-  await guestPicker.locator('button[data-skill-id]').first().click()
+  await guestPicker.locator('button[data-choice-index="0"]').click()
   await Promise.all([
     waiting.waitFor({ state: 'detached', timeout: 15_000 }),
     guestPicker.waitFor({ state: 'detached', timeout: 15_000 }),
@@ -1432,6 +1450,7 @@ async function forceCompletedWaveRespawn({ host, observerPage, ownerPage, player
         deathEpoch: getPlayerProgression(current, playerId).deathEpoch,
         health: getPlayerProgression(current, playerId).currentHealth,
         mana: getPlayerProgression(current, playerId).currentMana,
+        shieldTicks: getPlayerProgression(current, playerId).respawnShieldTicksRemaining,
         position: { ...player.position },
         runId,
         spawn,
@@ -1445,12 +1464,17 @@ async function forceCompletedWaveRespawn({ host, observerPage, ownerPage, player
   assert.ok(authorityReceipt, 'completed wave did not respawn the dead owner')
   assert.equal(authorityReceipt.deathEpoch, deathEpoch)
   assert.deepEqual(authorityReceipt.position, spawn)
+  assert.ok(authorityReceipt.shieldTicks > 0 && authorityReceipt.shieldTicks <= 500)
+  const protectedState = host.state()
+  const blocked = damagePlayerEntity(protectedState.playerEntities, playerId, 1000, protectedState.tick)
+  assert.equal(blocked, protectedState.playerEntities, 'the respawn shield must block a lethal hit')
 
   await Promise.all([ownerPage, observerPage].map((page) => page.waitForFunction((id) => {
     const frame = document.querySelector('.boneyard-world-canvas')?.__sdrBoneyardFrame
     const sample = frame?.playerSamples?.find((player) => player.id === id)
-    return sample?.lifeState === 'alive'
+    return sample?.lifeState === 'alive' && sample.magicShieldVisible && sample.respawnShieldTicksRemaining > 0
   }, playerId, { timeout: 30_000 })))
+  await ownerPage.screenshot({ path: `${screenshotRoot}/solomon-dark-multiplayer-respawn.png` })
   const [ownerFrame, observerFrame] = await Promise.all([
     boneyardFrame(ownerPage),
     boneyardFrame(observerPage),
@@ -1467,7 +1491,13 @@ async function forceCompletedWaveRespawn({ host, observerPage, ownerPage, player
     observerFrame.playerSamples.find((player) => player.id === playerId)?.lifeState,
     'alive',
   )
-  return { authority: authorityReceipt, observerTick: observerFrame.tick, ownerTick: ownerFrame.tick }
+  const expiry = authorityReceipt.tick + authorityReceipt.shieldTicks
+  await Promise.all([ownerPage, observerPage].map((page) => page.waitForFunction(({ id, expiry }) => {
+    const frame = document.querySelector('.boneyard-world-canvas')?.__sdrBoneyardFrame
+    const sample = frame?.playerSamples?.find((player) => player.id === id)
+    return frame?.tick >= expiry && sample?.respawnShieldTicksRemaining === 0 && !sample.magicShieldVisible
+  }, { id: playerId, expiry }, { timeout: 30_000 })))
+  return { authority: authorityReceipt, expiry, observerTick: observerFrame.tick, ownerTick: ownerFrame.tick }
 }
 
 async function armAirTargetShield(page, host, deadline = Date.now() + 30_000) {
@@ -1717,6 +1747,7 @@ async function castFireUntilEnemyDies(page, deadline = Date.now() + 90_000) {
         currentHealth: enemy.currentHealth,
         lifeState: enemy.lifeState,
       }]))
+    const actorsBeforeCast = host.state().world.enemies.actors
     const knownDeathEffectIds = new Set(
       host.state().world.kind === 'boneyard'
         ? host.state().world.enemies.deathEffects.map(({ id }) => id)
@@ -1729,7 +1760,6 @@ async function castFireUntilEnemyDies(page, deadline = Date.now() + 90_000) {
     await page.mouse.move(point.x, point.y)
     await page.mouse.down({ button: 'left' })
     await page.waitForTimeout(35)
-    await page.mouse.up({ button: 'left' })
 
     let acceptedTick = null
     const contactDeadline = Math.min(deadline, Date.now() + 5_000)
@@ -1746,6 +1776,7 @@ async function castFireUntilEnemyDies(page, deadline = Date.now() + 90_000) {
         const id = terminalEffect?.ownerActorId ?? damaged?.id ?? target.id
         return {
           acceptedTick: acceptedTick ?? frame.tick,
+          actorsBeforeCast,
           current: null,
           deadline,
           frame,
@@ -1757,6 +1788,7 @@ async function castFireUntilEnemyDies(page, deadline = Date.now() + 90_000) {
         if (!damaged.current || damaged.current.currentHealth <= 0) {
           return {
             acceptedTick: acceptedTick ?? frame.tick,
+            actorsBeforeCast,
             ...damaged,
             deadline,
             frame,
@@ -1767,6 +1799,7 @@ async function castFireUntilEnemyDies(page, deadline = Date.now() + 90_000) {
       }
       await evadeEnemyPack(page, frame, combatNavigation, 100)
     }
+    await page.mouse.up({ button: 'left' })
     if (acceptedTick !== null) {
       nextReadyTick = acceptedTick + PRIMARY_CAST_ACTION_END_TICK
     }
@@ -1916,7 +1949,7 @@ async function experienceMeterReceipt(page) {
 }
 
 async function pickerSkillIds(picker) {
-  return picker.locator('button[data-skill-id]').evaluateAll((buttons) => (
+  return picker.locator('button[data-choice-index]').evaluateAll((buttons) => (
     buttons.map((button) => Number(button.getAttribute('data-skill-id')))
   ))
 }

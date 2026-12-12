@@ -55,6 +55,7 @@ import { createNativeWorldManagerOrder } from '../core-kernels/native-world-mana
 import { createNativeWraithFlightState } from '../core-kernels/native-wraith-flight.ts'
 import type { PlayerCharacterConfig, PlayerPrimaryCastState } from '../core-kernels/player-character.ts'
 import { createIdlePlayerPrimaryCast, createPlayerCharacter, playerCharacterFacing } from '../core-kernels/player-character.ts'
+import { RESPAWN_SHIELD_TICKS } from '../core-kernels/player-combat.ts'
 import type { PlayerSkillBookComponent, PlayerStatBookComponent } from '../core-kernels/player-progression.ts'
 import { buildPlayerSkillOffer, createPlayerSkillBook, isNativeBeltSkill, nativeSecondaryAbilityRankStats, nativeWeldBuild, nativeWeldComponentRanksForBuild } from '../core-kernels/player-progression.ts'
 import type { PlayerSkillRuntimeComponent } from '../core-kernels/player-skill-runtime.ts'
@@ -1801,6 +1802,9 @@ function normalizePlayerStore(
         hitFeedback: normalizeSavedPuppetHit(progression.hitFeedback, progression.lastDamageTick,
           savedTick, sourceSchemaVersion, `game save player ${index} hit feedback`),
         circleSlowTicksRemaining: sourceSchemaVersion < 34 ? 0 : progression.circleSlowTicksRemaining,
+        respawnShieldTicksRemaining: progression.respawnShieldTicksRemaining === undefined ? 0
+          : integerWithin(progression.respawnShieldTicksRemaining, `game save player ${index} respawn shield ticks`,
+              0, RESPAWN_SHIELD_TICKS),
         poisonBeforeCold: sourceSchemaVersion < 31 ? false : progression.poisonBeforeCold,
         disciplineOfferBias: economy.ownedPerkSelectors.includes(14),
         hagathaRuntime,

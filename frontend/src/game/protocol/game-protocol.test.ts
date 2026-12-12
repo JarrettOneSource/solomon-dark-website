@@ -848,6 +848,16 @@ test('server welcome round-trips content, kernel, character, and world ownership
     snapshotSequence: 1,
   }
   assert.deepEqual(decodeServerGameMessage(encodeGameMessage(welcome)), welcome)
+  const shieldWelcome = JSON.parse(encodeGameMessage(welcome))
+  const progression = shieldWelcome.snapshot.players['player-1'].progression
+  delete progression.respawnShieldTicksRemaining
+  assert.deepEqual(decodeServerGameMessage(JSON.stringify(shieldWelcome)), welcome)
+  progression.respawnShieldTicksRemaining = 317
+  assert.deepEqual(decodeServerGameMessage(JSON.stringify(shieldWelcome)), shieldWelcome)
+  for (const ticks of [-1, 1.5, 501, null]) {
+    progression.respawnShieldTicksRemaining = ticks
+    assert.throws(() => decodeServerGameMessage(JSON.stringify(shieldWelcome)), /respawnShieldTicksRemaining/)
+  }
   const active = enterBoneyardWorld(
     createGameSimulation({ 'player-1': CHARACTER }),
     loadedBoneyardFixture('demon-explosion-feedback'),
@@ -1358,6 +1368,7 @@ test('server welcome round-trips content, kernel, character, and world ownership
   ])
   assert.deepEqual(welcome.snapshot.players['player-1'].progression, {
     rescueProtection: { fraction: 0, nextParticleId: 1, particles: [] },
+    respawnShieldTicksRemaining: 0,
     corpseConsumed: false,
     advancedUnlocks: Array<boolean>(8).fill(false),
     weldBuildId: null,

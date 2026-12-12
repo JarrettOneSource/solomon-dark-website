@@ -19,8 +19,27 @@ import {
   playerMovementScale,
   poisonPlayer,
   resetPlayerCombatForNewRun,
+  respawnPlayerCombat,
   stepPlayerCombatTick,
 } from './player-combat.ts'
+
+test('wave respawn shield covers exactly five seconds and does not follow a new run', () => {
+  const initial = createPlayerCombat()
+  assert.equal(respawnPlayerCombat(initial), initial)
+  const dying = stepPlayerCombatTick(damagePlayer(initial, 100, 0)).combat
+  let player = respawnPlayerCombat(dying)
+  assert.equal(player.currentMana, initial.maximumMana)
+  for (let tick = 1; tick <= 500; tick++) {
+    assert.equal(damagePlayer(player, 1000, tick), player, `tick ${tick}`)
+    player = stepPlayerCombatTick(player).combat
+    assert.equal(player.currentMana, initial.maximumMana)
+  }
+  assert.equal(damagePlayer(player, 5, 501).currentHealth, initial.maximumHealth - 5)
+  const again = respawnPlayerCombat(damagePlayer(player, 100, 502))
+  assert.equal(damagePlayer(again, 1000, 503), again)
+  const fresh = resetPlayerCombatForNewRun(again)
+  assert.equal(damagePlayer(fresh, 5, 504).currentHealth, initial.maximumHealth - 5)
+})
 
 test('direct damage owns the native 20-tick red redraw without changing poison presentation', () => {
   const initial = createPlayerCombat()

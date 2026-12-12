@@ -774,6 +774,28 @@ Final charm bound multipliers are Item .75, Gold .75, Orb .5, Powerup
 float32 .8. Gold Charm separately multiplies quantity by 1.25; Scatter
 separately multiplies Orb value by 1.25.
 
+Arcane Attractor (selector 23) affects enemy power-ups. The private integer
+draw masks to a power of two, takes the remainder against the truncated
+bound and tests for 1. For an ordinary eligible roll the resulting rates
+before competition with other drops are:
+
+| Player level | No charm | With charm |
+| --- | ---: | ---: |
+| 1 and multiples of 5 | 0 | 0 |
+| 2–29, excluding multiples of 5 | 1/512 | 1/512 |
+| 31–74, excluding multiples of 5 | 1/1024 | 1/512 |
+
+For example, level 12 bounds 693 and 554 both use 1,024 possible masked
+values and each has two successes. At level 37 the bound changes from
+1,233 to 986, reducing the mask range from 2,048 to 1,024. Forced and
+disabled policies take their own branches. These rates describe the
+candidate roll, not a guaranteed pickup per kill. Skill choice, a random
+learned rank and quadruple damage share the selected power-up category.
+
+Inventory Books of Skill (7012 subtypes 2 and 3) come from a separate
+Goodie contents roll. Selectors 11 and 12 give three books. This branch
+uses the Goodie's reward seed and does not read Arcane Attractor.
+
 Independent C++ instruction replay on Mac (clang, `-ffp-contract=off`) gives
 seed 236 first results `Integer(800)=2`, `Integer(1000)=802`; seed 311 gives
 202 and 2. These are deterministic regression witnesses. A sweep of all

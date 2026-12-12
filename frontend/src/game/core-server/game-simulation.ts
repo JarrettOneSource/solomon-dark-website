@@ -3709,11 +3709,15 @@ function finishGameSimulationTick(
       }
     }
     for (const playerId of previous.run.eligiblePlayerIds) {
-      playerEntities = respawnPlayerEntityAt(
-        playerEntities,
-        playerId,
-        world.spawn,
-      ).store
+      const respawn = respawnPlayerEntityAt(playerEntities, playerId, world.spawn)
+      if (!respawn.didRespawn) continue
+      playerEntities = setPlayerDeathWeaponPainterRegistration(respawn.store, playerId, null)
+      const { deathEpoch } = playerProgressionAt(playerEntities, playerId)!
+      world = {
+        ...world,
+        deathWeapons: world.deathWeapons.filter(actor =>
+          actor.ownerId !== playerId || actor.deathEpoch !== deathEpoch),
+      }
     }
   }
   if (world.kind === 'boneyard' && world.enemyEvents.some(event => (

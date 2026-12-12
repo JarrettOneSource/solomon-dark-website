@@ -46,6 +46,7 @@ import {
   rerollPlayerSkillOffer as rerollPlayerSkillOfferWithGameplayRng,
   resetPlayerPotionEffects,
   stepPlayerPotionEffects,
+  unlockPlayerAdvancedSkill,
   type PlayerProgressionComponent,
   type PlayerSkillBookComponent,
 } from './player-progression.ts'
@@ -885,6 +886,34 @@ test('all category-zero subskills pass the common picker scan at their exact dep
   }
 })
 
+test('Revelation raises the first acquisition before Creativity Insight grants the second', () => {
+  for (let skillId = 8; skillId <= 79; skillId += 1) {
+    if (nativeSkillCategory(skillId) === 4 || playerStatBook().entries[skillId]!.maximumLevel < 3) {
+      continue
+    }
+    const book = createPlayerSkillBook(skillId === 8 || skillId === 11 ? FIRE_BODY : ETHER_ARCANE)
+    const progression: PlayerProgressionComponent = {
+      ...createPlayerProgression(1),
+      level: 30,
+      pendingLevels: [30],
+      pendingOffer: {
+        level: 30,
+        options: [{ insight: true, skillId, targetRank: 1 }],
+        sequence: 1,
+      },
+    }
+    const rng = createNativeRng(4)
+    const applied = applyPlayerSkillChoiceWithGameplayRng(
+      progression, book, { choiceIndex: 0, offerSequence: 1, skillId }, rng, [6],
+    )
+    assert.ok(applied, `skill ${skillId}`)
+    assert.equal(applied.skillBook.permanentRanks[skillId], 3, `skill ${skillId}`)
+    assert.equal(applied.skillBook.effectiveRanks[skillId], 3, `skill ${skillId}`)
+    assert.deepEqual(applied.skillBook.learnedSkillOrder, [...book.learnedSkillOrder, skillId])
+    assert.deepEqual(applied.rng, advanceNativeRngWords(rng, 2))
+  }
+})
+
 test('Creativity Insight applies the selected skill twice without duplicating loadout identity', () => {
   const skillBook = withLearnedSkills(createPlayerSkillBook(ETHER_ARCANE), [57])
   const progression: PlayerProgressionComponent = {
@@ -954,6 +983,29 @@ test('Fire Body acquisitions advance private seeds and vary only legal offers th
   }
   assert.ok(new Set(offerSeeds).size > 20)
   assert.ok(new Set(offerSignatures).size > 8)
+})
+
+test('a capped build still gets a playable level-up after learned skills are filtered', () => {
+  let book = createPlayerSkillBook({ ...ETHER_ARCANE, discipline: 'mind' })
+  for (const id of [74, 76, 78, 79]) book = unlockPlayerAdvancedSkill(book, id)!
+  for (const id of [8, 9, 10, 11, 13, 54, 55, 58, 62]) {
+    book = grantPlayerSkillRanks(book, id, playerStatBook().entries[id]!.capLevel - book.permanentRanks[id]!)
+  }
+  for (const seed of [2, 0, 1, 3, 4, 5, 6, 7]) {
+    const start = offerProgression(seed, 53, { experience: NATIVE_LEVEL_THRESHOLDS[53]! })
+    const leveled = grantPlayerExperience(start, book, 1)
+    const offer = leveled.pendingOffer!
+    assert.equal(offer.level, 54)
+    assert.equal(offer.options.length, 3, `seed ${seed}`)
+    assert.equal(new Set(offer.options.map(option => option.skillId)).size, 3)
+    for (const [choiceIndex, { skillId }] of offer.options.entries()) {
+      assert.ok(nativeSkillPassesOfferEligibility(skillId, 54, book))
+      const chosen = applyPlayerSkillChoice(leveled, book, {
+        choiceIndex, offerSequence: offer.sequence, skillId,
+      })
+      assert.deepEqual(chosen?.progression.pendingLevels, [])
+    }
+  }
 })
 
 test('offer fill preserves native exact-ID and category collision guards', () => {

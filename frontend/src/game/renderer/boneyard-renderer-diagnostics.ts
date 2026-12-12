@@ -177,6 +177,8 @@ interface BoneyardRendererFrameDiagnostics {
     displayName: string
     id: string
     lifeState: string
+    magicShieldVisible: boolean
+    respawnShieldTicksRemaining: number
     x: number
     y: number
   }>[]
@@ -682,6 +684,8 @@ export function updateBoneyardRendererDiagnostics(input: BoneyardRendererDiagnos
         displayName: sample.config.displayName,
         id,
         lifeState: sample.progression.lifeState,
+        magicShieldVisible: scene.player(id)?.magicShieldVisible ?? false,
+        respawnShieldTicksRemaining: sample.progression.respawnShieldTicksRemaining,
         x: sample.position.x,
         y: sample.position.y,
       }))
